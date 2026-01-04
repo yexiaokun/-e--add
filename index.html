@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电子商务复习工具 - 自动判定填空版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', 'Microsoft YaHei', sans-serif; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .input-correct { border-color: #22c55e !important; background-color: #f0fdf4 !important; color: #166534 !important; }
+        .input-wrong { border-color: #ef4444 !important; background-color: #fef2f2 !important; color: #991b1b !important; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen pb-20 text-slate-900">
+
+    <!-- Header -->
+    <header class="bg-white border-b sticky top-0 z-20 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <span class="text-blue-600">🤖</span> 自动判定复习系统
+            </h1>
+            <div class="flex items-center gap-4">
+                <div class="text-right hidden sm:block">
+                    <div id="progress-text" class="text-xs font-bold text-slate-400 uppercase tracking-tighter">PROGRESS: 1 / 60</div>
+                    <div class="w-32 bg-slate-200 h-1.5 rounded-full mt-1 overflow-hidden">
+                        <div id="progress-bar" class="bg-blue-500 h-full transition-all duration-300" style="width: 1.6%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 mt-8">
+        
+        <!-- Jump & Controls -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border mb-6 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <input type="number" id="jump-input" min="1" max="60" class="w-20 px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" placeholder="题号">
+                <button onclick="jumpToQuestion()" class="bg-slate-800 text-white px-4 py-2 rounded-lg hover:bg-slate-700 transition font-bold text-sm">跳转</button>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400 font-bold uppercase mr-2">自动检查: ON</span>
+            </div>
+        </div>
+
+        <!-- Question Body -->
+        <div id="question-container" class="bg-white rounded-3xl shadow-xl border p-6 sm:p-12 fade-in relative overflow-hidden">
+            <!-- Decorative Element -->
+            <div class="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-bl-full -mr-16 -mt-16 opacity-50"></div>
+
+            <div class="relative z-10">
+                <div class="flex items-center gap-2 mb-6">
+                    <span class="bg-blue-600 text-white text-[10px] font-black px-2 py-0.5 rounded shadow-sm uppercase">Fill-in-the-blank</span>
+                    <span class="text-slate-300 font-bold text-sm tracking-widest">QUESTION #<span id="current-id">1</span></span>
+                </div>
+                
+                <div id="question-box" class="mb-10 text-xl sm:text-2xl font-bold text-slate-800 leading-relaxed min-h-[100px]">
+                    <!-- Question Text -->
+                </div>
+
+                <!-- Input Zone -->
+                <div class="space-y-6">
+                    <div class="relative group">
+                        <label class="block text-xs font-black text-slate-400 uppercase mb-2 tracking-widest">Your Answer</label>
+                        <input type="text" id="user-input" 
+                            class="w-full p-6 bg-slate-50 border-4 border-slate-100 rounded-2xl outline-none text-2xl font-bold transition-all shadow-inner placeholder:text-slate-200" 
+                            placeholder="请在这里输入答案..."
+                            autocomplete="off"
+                            onkeyup="if(event.keyCode==13) checkAnswer()">
+                        
+                        <!-- Floating Feedback Indicator -->
+                        <div id="input-icon" class="absolute right-6 top-[54px] text-3xl hidden"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="checkAnswer()" class="bg-blue-600 text-white py-5 rounded-2xl font-black text-lg hover:bg-blue-700 transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2">
+                            验证结果
+                        </button>
+                        <button onclick="showHint()" class="bg-slate-100 text-slate-500 py-5 rounded-2xl font-bold text-lg hover:bg-slate-200 transition-all flex items-center justify-center gap-2">
+                            显示答案
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feedback Area -->
+            <div id="feedback-area" class="mt-10 hidden border-t-2 border-slate-50 pt-8">
+                <div id="feedback-status" class="flex items-center gap-4 p-5 rounded-2xl mb-6">
+                    <!-- Dynamic Result Content -->
+                </div>
+                <div class="bg-slate-900 rounded-2xl p-6 text-white shadow-2xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Standard Answer</span>
+                        <span class="bg-white/10 px-2 py-1 rounded text-[10px] text-slate-400">官方核定版本</span>
+                    </div>
+                    <div id="correct-answer-display" class="text-2xl font-black text-blue-400 tracking-wide underline decoration-blue-500/30 underline-offset-8">
+                        <!-- Correct Answer -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <div class="mt-12 flex items-center justify-between gap-6">
+                <button onclick="prevQuestion()" class="px-8 py-4 rounded-2xl border-2 border-slate-200 text-slate-400 font-bold hover:bg-slate-50 hover:text-slate-600 transition-all">上一题</button>
+                <button id="next-btn" onclick="nextQuestion()" class="flex-1 px-8 py-4 rounded-2xl bg-slate-900 text-white font-black text-lg hover:bg-black transition-all shadow-xl active:scale-[0.98]">下一题</button>
+            </div>
+        </div>
+
+        <div class="mt-8 text-center">
+            <p class="text-slate-300 text-xs font-medium uppercase tracking-[0.2em]">Ecommerce Review System &copy; 2024</p>
+        </div>
+    </main>
+
+    <script>
+        const fillData = [
+            {q: "电子商务的交易过程一般可以分为交易准备、▲、签订合同和合同执行四个阶段。", ans: "贸易磋商"},
+            {q: "从信息处理的深度来区分信息系统，基本可分为四大类，即信息检索系统、事务信息处理系统、信息分析系统和▲。", ans: "专家系统"},
+            {q: "网络上用人性化的名字表示主机地址称为▲。", ans: "域名"},
+            {q: "在计算机安全中，▲技术要求加密解密双方拥有相同的密钥。", ans: "对称密钥密码"},
+            {q: "ERP包括了三个层次，即▲、软件产品和管理系统。", ans: "管理思想"},
+            {q: "用来在JSP页面中创建一个JavaBean实例的动作元素是▲。", ans: "<jsp:useBean>"},
+            {q: "计算机病毒是一段很小的▲。", ans: "计算机程序"},
+            {q: "ASP.NET可以看作是▲的升级。", ans: "ASP"},
+            {q: "JavaServlet是运行在▲或应用服务器上的程序。", ans: "Web服务器"},
+            {q: "JSP通过JSP引擎自动被编译成▲，然后被执行。", ans: "Servlet"},
+            {q: "SET中的核心技术主要有公开密钥加密、▲、电子信封、电子安全证书等。", ans: "电子数字签名"},
+            {q: "常用的对称密钥算法有DES，对64位▲数据加密，产生64位文数据。", ans: "二进制"},
+            {q: "JSP有三种指令元素，它们分别是page指令、include指令和▲指令。", ans: "taglib"},
+            {q: "变量的有效作用范围称为变量的▲。", ans: "作用域"},
+            {q: "Statement执行SQL语句时可返回结果集，用▲表示。", ans: "ResultSet"},
+            {q: "Intranet的基本思想是：在内部网络上采用▲作为通信协议。", ans: "TCP/IP"},
+            {q: "EDI即▲，是一种在企业之间传输订单、发票等商业文件的电子化手段。", ans: "电子数据交换"},
+            {q: "在网络安全政策的有机组成部分中，能通过控制和监测网络之间的信息交换和访问行为来实现对网络安全管理的是▲。", ans: "防火墙"},
+            {q: "电子商务物流，是▲、现代化、社会化的物流。", ans: "信息化"},
+            {q: "4P理论是以▲为中心的模式。", ans: "推销产品"},
+            {q: "TCP/IP协议称为▲协议和网际交换协议。", ans: "传输控制"},
+            {q: "采用中间件的电子商务应用有4个层次，即浏览器、▲、电子商务交换平台和电子商务基础平台。", ans: "电子商务应用平台"},
+            {q: "电子商务的核心关键环节是▲，它也是电子商务得以顺利发展的基础条件。", ans: "在线电子支付"},
+            {q: "对称密钥密码技术要求加密解密双方拥有▲。", ans: "相同的密钥"},
+            {q: "电子商务物流技术可划分为实物作业技术和▲技术。", ans: "物流信息"},
+            {q: "建设电子商务网站的基本流程包括网站的规划与分析、网站的▲、网站管理系统的建立、网站的测试与推广。", ans: "内容设计与开发"},
+            {q: "4C理论以▲为中心。", ans: "消费者（或客户）"},
+            {q: "JDBC编程中，▲对象代表与数据库的连接。", ans: "Connection"},
+            {q: "移动互联网是指▲与互联网的结合体。", ans: "移动通信终端"},
+            {q: "电子商务是3层框架结构，底层是网络平台，顶层电子商务应用系统，中间层是▲。", ans: "电子商务基础平台"},
+            {q: "企业应用集成（EAI）能够将▲、应用软件、硬件和各种标准联合起来。", ans: "业务流程"},
+            {q: "公钥密码体系用于数字签名时，往往也同时配合▲技术。", ans: "Hash"},
+            {q: "供应链的入口是▲，它是ERP的重要组成部分。", ans: "物料需求计划"},
+            {q: "在JSP编程中，▲指令用来在JSP页面中创建一个JavaBean实例。", ans: "<jsp:useBean>"},
+            {q: "数据库管理系统即▲（填写英文缩写）是管理和维护数据库数据的一组软件。", ans: "DBMS"},
+            {q: "个性化推荐的核心思想是将▲与推送系统结合。", ans: "推荐系统"},
+            {q: "SSL协议是由▲公司研究制定的安全协议。", ans: "Netscape"},
+            {q: "可以把电子货币理解成实物货币的▲。", ans: "去实物化"},
+            {q: "Vue是相对比较轻量级的框架，是通过进行▲来达到驱动页面的效果。", ans: "双向数据绑定"},
+            {q: "<jsp:include>用于在页面运行时引入一个静态或动态的页面，也称为▲。", ans: "动态包含"},
+            {q: "URL是一种WWW上的寻址系统，也称为▲。", ans: "网址"},
+            {q: "广义数据仓库包括数据仓库技术、▲技术和数据挖掘技术。", ans: "联机分析处理"},
+            {q: "Internet的前身是美国国防部研制的▲。", ans: "ARPANet"},
+            {q: "SET协议所涉及的当事人有，持卡人、发卡机构、商家、银行和▲。", ans: "支付网关"},
+            {q: "构成EDI系统的三要素是▲、EDI软硬件和通信网络。", ans: "数据标准化"},
+            {q: "在HTML里，用▲标签定义表格的行。", ans: "<tr>"},
+            {q: "电子商务作为一种新型的交易方式，为人们建立了一种▲环境。", ans: "网络经济"},
+            {q: "SET即▲，是VISA、Master等组织共同制定的在线交易安全标准。", ans: "安全电子交易"},
+            {q: "可以使用SESSION的▲属性来定义该会话的有效时间。", ans: "TIMEOUT"},
+            {q: "将当前请求转发到其他Web资源的动作元素是▲。", ans: "<jsp:forward>"},
+            {q: "电子商务的核心关键环节是▲，是电子商务得以顺利发展的基础条件。", ans: "在线电子支付"},
+            {q: "Internet上的商务活动始于▲年。", ans: "1993"},
+            {q: "公钥密码体制的代表是▲公钥密码。", ans: "RSA"},
+            {q: "所谓物流，是指物质资料从供给者到▲的物理性流动。", ans: "需求者"},
+            {q: "GIS显示的内容包括人口、销售情况、▲等。", ans: "运输路线"},
+            {q: "JSP注释语句的语法格式为▲。", ans: "<%-- 注释 --%>"},
+            {q: "区块链本质上是▲。", ans: "分布式数据库"},
+            {q: "计算机病毒是指破坏数据并能自我复制的一组▲。", ans: "程序代码"},
+            {q: "C/S架构也可以看作是▲架构。", ans: "胖客户端"},
+            {q: "JSP是建立在▲基础上的另一种实现动态Web编程的技术。", ans: "Servlet"}
+        ];
+
+        let currentIdx = 0;
+        let isAnswered = false;
+
+        const el = {
+            container: document.getElementById('question-container'),
+            question: document.getElementById('question-box'),
+            input: document.getElementById('user-input'),
+            icon: document.getElementById('input-icon'),
+            feedback: document.getElementById('feedback-area'),
+            status: document.getElementById('feedback-status'),
+            ansDisplay: document.getElementById('correct-answer-display'),
+            progText: document.getElementById('progress-text'),
+            progBar: document.getElementById('progress-bar'),
+            jump: document.getElementById('jump-input'),
+            id: document.getElementById('current-id'),
+            nextBtn: document.getElementById('next-btn')
+        };
+
+        function render() {
+            const data = fillData[currentIdx];
+            isAnswered = false;
+            
+            // 重置UI状态
+            el.container.classList.remove('fade-in');
+            void el.container.offsetWidth;
+            el.container.classList.add('fade-in');
+
+            el.id.innerText = currentIdx + 1;
+            el.question.innerText = data.q;
+            el.input.value = '';
+            el.input.className = "w-full p-6 bg-slate-50 border-4 border-slate-100 rounded-2xl outline-none text-2xl font-bold transition-all shadow-inner placeholder:text-slate-200";
+            el.icon.className = "absolute right-6 top-[54px] text-3xl hidden";
+            el.feedback.classList.add('hidden');
+            
+            el.progText.innerText = `PROGRESS: ${currentIdx + 1} / ${fillData.length}`;
+            el.progBar.style.width = `${((currentIdx + 1) / fillData.length) * 100}%`;
+            el.jump.value = currentIdx + 1;
+            
+            el.input.focus();
+        }
+
+        function checkAnswer() {
+            if (isAnswered) return;
+            const inputVal = el.input.value.trim().toLowerCase();
+            const correctVal = fillData[currentIdx].ans.trim().toLowerCase();
+            
+            isAnswered = true;
+            el.feedback.classList.remove('hidden');
+            el.ansDisplay.innerText = fillData[currentIdx].ans;
+
+            if (inputVal === correctVal) {
+                // 正确状态
+                el.input.classList.add('input-correct');
+                el.icon.innerText = "✅";
+                el.icon.classList.remove('hidden');
+                el.status.className = "flex items-center gap-4 p-5 rounded-2xl mb-6 bg-green-50 border-2 border-green-200 text-green-700";
+                el.status.innerHTML = `<span class="text-3xl">🎯</span> <div><div class="font-black text-lg">回答正确</div><div class="text-xs opacity-70">判定通过，程序已自动标记此题为掌握</div></div>`;
+            } else {
+                // 错误状态
+                el.input.classList.add('input-wrong');
+                el.icon.innerText = "❌";
+                el.icon.classList.remove('hidden');
+                el.status.className = "flex items-center gap-4 p-5 rounded-2xl mb-6 bg-red-50 border-2 border-red-200 text-red-700";
+                el.status.innerHTML = `<span class="text-3xl">⚠️</span> <div><div class="font-black text-lg">回答错误</div><div class="text-xs opacity-70">判定不匹配，请对照下方标准答案进行纠正</div></div>`;
+            }
+
+            setTimeout(() => el.feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 100);
+        }
+
+        function showHint() {
+            if (!isAnswered) checkAnswer();
+        }
+
+        function nextQuestion() {
+            if (currentIdx < fillData.length - 1) {
+                currentIdx++;
+                render();
+            } else {
+                alert("恭喜！你已完成所有 60 道填空题的自动判定练习。");
+            }
+        }
+
+        function prevQuestion() {
+            if (currentIdx > 0) {
+                currentIdx--;
+                render();
+            }
+        }
+
+        function jumpToQuestion() {
+            const val = parseInt(el.jump.value);
+            if (val >= 1 && val <= fillData.length) {
+                currentIdx = val - 1;
+                render();
+            }
+        }
+
+        window.onload = render;
+
+        // 快捷键支持
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' && document.activeElement !== el.input) nextQuestion();
+            if (e.key === 'ArrowLeft' && document.activeElement !== el.input) prevQuestion();
+        });
+    </script>
+</body>
+</html>
